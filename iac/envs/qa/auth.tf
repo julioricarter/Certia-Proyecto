@@ -1,17 +1,21 @@
-# ---------------------------------------------------------------------------
-# Borde y acceso: Cognito con los grupos hogar, tecnico y administrador
-# ---------------------------------------------------------------------------
 variable "user_groups" {
   description = "Grupos del User Pool de Cognito (roles de la plataforma)."
   type        = list(string)
   default     = ["hogar", "tecnico", "administrador"]
 }
 
+variable "cognito_deletion_protection" {
+  description = "Protección contra borrado del User Pool (ACTIVE o INACTIVE)."
+  type        = string
+  default     = "INACTIVE"
+}
+
 module "auth" {
   source = "../../modules/auth"
 
-  name_prefix = local.name_prefix
-  user_groups = var.user_groups
+  name_prefix         = local.name_prefix
+  user_groups         = var.user_groups
+  deletion_protection = var.cognito_deletion_protection
 }
 
 output "cognito_user_pool_id" {
