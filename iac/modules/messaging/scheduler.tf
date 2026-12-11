@@ -61,9 +61,9 @@ resource "aws_iam_role_policy" "scheduler" {
 }
 
 resource "aws_scheduler_schedule" "reverificacion" {
-  
+
   #checkov:skip=CKV_AWS_297:El mensaje del schedule es una instrucción fija sin datos personales; usa el cifrado administrado por AWS.
-  
+
   name                         = "${var.name_prefix}-reverificacion-diaria"
   description                  = "Pide revisar a los técnicos que cumplen 30 días desde su última verificación."
   schedule_expression          = "cron(0 2 * * ? *)"
@@ -81,9 +81,9 @@ resource "aws_scheduler_schedule" "reverificacion" {
 }
 
 resource "aws_scheduler_schedule" "cobros" {
-  
+
   #checkov:skip=CKV_AWS_297:El mensaje del schedule es una instrucción fija sin datos personales; usa el cifrado administrado por AWS.
-  
+
   name                         = "${var.name_prefix}-reintento-cobros"
   description                  = "Avisa al servicio de pagos que reintente los cobros pendientes."
   schedule_expression          = "rate(5 minutes)"
@@ -101,9 +101,9 @@ resource "aws_scheduler_schedule" "cobros" {
 }
 
 resource "aws_scheduler_schedule" "redrive" {
- 
+
   #checkov:skip=CKV_AWS_297:El mensaje del schedule es una instrucción fija sin datos personales; usa el cifrado administrado por AWS.
- 
+
   for_each = aws_sqs_queue.dlq
 
   name                         = "${var.name_prefix}-reprocesar-${each.key}"

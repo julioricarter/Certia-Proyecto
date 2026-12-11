@@ -80,15 +80,15 @@ resource "aws_iam_role_policy" "verificar" {
 }
 
 resource "aws_lambda_function" "verificar" {
-  
+
   #checkov:skip=CKV_AWS_116:Los fallos vuelven a la cola de verificación, que ya tiene su propia DLQ.
-  
+
   #checkov:skip=CKV_AWS_115:Las cuentas nuevas tienen un límite de concurrencia bajo; reservar concurrencia haría fallar el despliegue.
-  
+
   #checkov:skip=CKV_AWS_117:Llama al servicio de antecedentes por internet; fuera de la VPC no necesita NAT.
-  
+
   #checkov:skip=CKV_AWS_272:El código se empaqueta en el pipeline desde el repositorio revisado por PR; no se usa firma de código.
-  
+
   function_name    = local.verificar_name
   description      = "Verifica los antecedentes penales y policiales de los técnicos."
   role             = aws_iam_role.verificar.arn
