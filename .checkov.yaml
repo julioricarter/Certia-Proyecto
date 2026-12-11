@@ -1,0 +1,5 @@
+# Configuración de Checkov para el repositorio.
+framework:
+  - terraform
+compact: true
+skip-check: []

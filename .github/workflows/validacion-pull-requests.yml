@@ -1,0 +1,62 @@
+name: Validación de pull requests
+run-name: Validación del PR "${{ github.event.pull_request.title }}"
+
+on:
+  pull_request:
+    branches: [development, qa, main]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Validar Terraform
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.10.5
+
+      - name: Verificar el formato de todos los archivos
+        run: terraform fmt -check -recursive -diff iac
+
+      - name: Validar bootstrap, dev, qa y prod sin backend
+        run: |
+          for carpeta in iac/bootstrap iac/envs/dev iac/envs/qa iac/envs/prod; do
+            echo "::group::${carpeta}"
+            terraform -chdir="${carpeta}" init -backend=false -input=false
+            terraform -chdir="${carpeta}" validate
+            echo "::endgroup::"
+          done
+
+  checkov:
+    name: Analizar seguridad con Checkov
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Ejecutar Checkov sobre iac
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: iac
+          framework: terraform
+          config_file: .checkov.yaml
+          soft_fail: true
+          output_format: cli,junitxml
+          output_file_path: console,result.xml
+
+      - name: Guardar el reporte de Checkov
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reporte-checkov
+          path: result.xml
+          if-no-files-found: ignore
