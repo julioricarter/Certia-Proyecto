@@ -1,5 +1,5 @@
-bucket       = "REEMPLAZAR-nombre-bucket-estado"
-key          = "lab09/dev/terraform.tfstate"
+bucket       = "certia-tfstate-174302434214"
+key          = "certia/dev/terraform.tfstate"
 region       = "us-east-2"
 encrypt      = true
 use_lockfile = true
