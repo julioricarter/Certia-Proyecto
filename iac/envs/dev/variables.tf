@@ -1,5 +1,5 @@
 variable "aws_region" {
-  description = "Región AWS donde se despliega el laboratorio (misma del bucket de estado)."
+  description = "Región AWS donde se despliega la plataforma (Ohio)."
   type        = string
   default     = "us-east-2"
 }
