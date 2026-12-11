@@ -1,11 +1,37 @@
+# Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
-terraform.tfvars
-backend.hcl
+*.tfplan
+tfplan
+crash.log
+crash.*.log
 *_override.tf
-**/lambda.zip
+*_override.tf.json
+.terraformrc
+terraform.rc
 
-# Reportes de Checkov generados en local o en CI
+# Valores locales
+terraform.tfvars
+*.auto.tfvars
+backend.hcl
+
+# Reportes generados en local o en CI
 result.xml
 results_*.xml
+registro-*.txt
+
+# Código de aplicación (Node.js)
+node_modules/
+dist/
+.build/
+*.zip
+.env
+.env.*
+!.env.example
+
+# Editor y sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
