@@ -16,12 +16,6 @@ variable "environment" {
   default     = "dev"
 }
 
-variable "log_retention_days" {
-  description = "Días de retención de logs en CloudWatch."
-  type        = number
-  default     = 7
-}
-
 variable "user_groups" {
   description = "Grupos del User Pool de Cognito (roles de la plataforma)."
   type        = list(string)
