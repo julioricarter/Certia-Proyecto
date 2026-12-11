@@ -1,0 +1,103 @@
+name: Despliegue dev
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - "iac/envs/dev/**"
+      - "iac/modules/**"
+      - ".github/workflows/despliegue-dev.yml"
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "Acción a ejecutar en dev"
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-dev
+  cancel-in-progress: false
+
+env:
+  TF_DIR: iac/envs/dev
+  TF_IN_AUTOMATION: "true"
+  TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+  # Un push solo genera el plan; apply y destroy se lanzan a mano.
+  ACCION: ${{ github.event_name == 'push' && 'plan' || inputs.accion }}
+
+jobs:
+  terraform:
+    name: Terraform en dev
+    runs-on: ubuntu-latest
+    environment: dev
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Asumir el rol de AWS mediante OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - name: Inicializar con el backend S3
+        run: |
+          terraform -chdir=$TF_DIR init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=certia/dev/terraform.tfstate" \
+            -backend-config="region=${{ vars.TF_STATE_REGION }}" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+
+      - name: Validar la configuración
+        run: terraform -chdir=$TF_DIR validate
+
+      - name: Generar el plan
+        if: env.ACCION == 'plan' || env.ACCION == 'apply'
+        run: terraform -chdir=$TF_DIR plan -input=false -no-color -out=tfplan | tee registro-plan.txt
+
+      - name: Aplicar el plan
+        if: env.ACCION == 'apply'
+        run: terraform -chdir=$TF_DIR apply -input=false -no-color -auto-approve tfplan | tee registro-apply.txt
+
+      - name: Destruir la infraestructura
+        if: env.ACCION == 'destroy'
+        run: terraform -chdir=$TF_DIR destroy -input=false -no-color -auto-approve | tee registro-destroy.txt
+
+      - name: Resumen de la ejecución
+        if: always()
+        run: |
+          {
+            echo "## Terraform \`${ACCION}\` en dev"
+            echo "Commit \`${GITHUB_SHA}\` lanzado por ${GITHUB_ACTOR}."
+            for f in registro-*.txt; do
+              [ -f "$f" ] || continue
+              echo "### ${f}"
+              echo '```'
+              tail -n 40 "$f"
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el registro como artefacto
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: registro-dev-${{ env.ACCION }}-${{ github.run_number }}
+          path: registro-*.txt
+          if-no-files-found: ignore
+          retention-days: 90
