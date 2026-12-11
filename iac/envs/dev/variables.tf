@@ -15,9 +15,3 @@ variable "environment" {
   type        = string
   default     = "dev"
 }
-
-variable "user_groups" {
-  description = "Grupos del User Pool de Cognito (roles de la plataforma)."
-  type        = list(string)
-  default     = ["hogar", "tecnico", "administrador"]
-}
