@@ -40,7 +40,7 @@ resource "aws_iam_role" "github_deploy" {
   name                 = "${var.project_name}-github-deploy-${each.key}"
   description          = "Rol que asume GitHub Actions para desplegar el ambiente ${each.key}."
   assume_role_policy   = data.aws_iam_policy_document.github_trust[each.key].json
-  max_session_duration = 3600
+  max_session_duration = 7200
 }
 
 # Permisos sobre los servicios de AWS, salvo IAM (PowerUserAccess no permite administrar IAM).
