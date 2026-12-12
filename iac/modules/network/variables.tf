@@ -33,6 +33,12 @@ variable "data_subnet_cidrs" {
   default     = ["10.0.20.0/24", "10.0.21.0/24"]
 }
 
+variable "single_nat_gateway" {
+  description = "true: una sola NAT compartida por las dos zonas (dev y qa, más barato). false: una NAT por zona (prod, RNF-01)."
+  type        = bool
+  default     = false
+}
+
 variable "interface_endpoints" {
   description = "Servicios a los que ECS llega por la red interna de AWS (VPC Endpoints de interfaz)."
   type        = list(string)
