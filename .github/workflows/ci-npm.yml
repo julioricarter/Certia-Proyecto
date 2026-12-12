@@ -1,0 +1,61 @@
+name: Pruebas de Node
+run-name: Pruebas de Node del PR "${{ github.event.pull_request.title }}"
+
+on:
+  pull_request:
+    branches: [development, qa, main]
+    paths:
+      - "lambdas/**"
+      - "servicios/**"
+      - "pruebas/**"
+      - ".github/workflows/ci-npm.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    name: npm en ${{ matrix.proyecto }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        proyecto:
+          - lambdas/conexiones
+          - lambdas/notificar
+          - lambdas/verificar
+          - servicios
+          - pruebas/carga
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ matrix.proyecto }}
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Instalar Node.js 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.proyecto }}/package-lock.json
+
+      - name: Instalar las dependencias exactas
+        run: npm ci
+
+      - name: Ejecutar las pruebas
+        run: npm test
+
+      - name: Revisar vulnerabilidades
+        run: npm audit --audit-level=high
+
+  imagen:
+    name: Construir la imagen de los servicios
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Construir la imagen (sin subirla)
+        run: docker build -t certia-servicios:pr-${{ github.event.pull_request.number }} servicios

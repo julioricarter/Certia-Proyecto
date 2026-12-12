@@ -1,0 +1,17 @@
+{
+  "name": "certia-prueba-carga",
+  "version": "1.0.0",
+  "description": "Genera tráfico contra la web y la API de Certia para llenar las métricas de CloudWatch.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "carga": "node carga.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "autocannon": "^9.0.0"
+  }
+}
