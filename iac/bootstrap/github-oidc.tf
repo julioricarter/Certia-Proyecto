@@ -8,6 +8,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 # Cada rol solo lo puede asumir el workflow que corre en su Environment de GitHub.
+# GitHub identifica el repositorio como dueño@id/repositorio@id.
 data "aws_iam_policy_document" "github_trust" {
   for_each = toset(var.environments)
 
@@ -29,7 +30,7 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_owner}/${var.github_repo}:environment:${each.key}"]
+      values   = ["repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}:environment:${each.key}"]
     }
   }
 }
@@ -40,7 +41,7 @@ resource "aws_iam_role" "github_deploy" {
   name                 = "${var.project_name}-github-deploy-${each.key}"
   description          = "Rol que asume GitHub Actions para desplegar el ambiente ${each.key}."
   assume_role_policy   = data.aws_iam_policy_document.github_trust[each.key].json
-  max_session_duration = 3600
+  max_session_duration = 7200
 }
 
 # Permisos sobre los servicios de AWS, salvo IAM (PowerUserAccess no permite administrar IAM).
