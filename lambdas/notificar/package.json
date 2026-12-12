@@ -1,0 +1,18 @@
+{
+  "name": "certia-lambda-notificar",
+  "version": "1.0.0",
+  "description": "Envía los avisos urgentes por SMS (SNS) y los comprobantes por correo (SES) (RNF-11).",
+  "type": "module",
+  "main": "src/index.mjs",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-sesv2": "^3.700.0",
+    "@aws-sdk/client-sns": "^3.700.0"
+  }
+}
