@@ -43,6 +43,7 @@ resource "aws_iam_role_policy_attachment" "notificar_xray" {
 data "aws_iam_policy_document" "notificar" {
   #checkov:skip=CKV_AWS_290:Un SMS se envía a un número de teléfono, que no tiene ARN; sns:Publish queda negado en todos los temas.
   #checkov:skip=CKV_AWS_355:Un SMS se envía a un número de teléfono, que no tiene ARN; sns:Publish queda negado en todos los temas.
+  #checkov:skip=CKV_AWS_111:sns:Publish con "*" es necesario para enviar SMS; la sentencia NoPublicarEnTemas lo niega en cualquier tema.
   statement {
     sid       = "EscribirSusRegistros"
     effect    = "Allow"
