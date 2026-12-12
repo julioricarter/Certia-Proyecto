@@ -21,6 +21,8 @@ for (const fase of fases(opciones)) {
     connections: 20,
     overallRate: fase.rps,
     duration: fase.segundos,
+    // El WAF bloquea con 403 las solicitudes que no traen User-Agent.
+    headers: { "user-agent": "certia-prueba-carga/1.0" },
     requests: RUTAS.map((path) => ({ method: "GET", path })),
   });
 
