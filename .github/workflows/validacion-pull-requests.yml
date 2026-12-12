@@ -76,6 +76,12 @@ jobs:
         with:
           api-key: ${{ secrets.INFRACOST_API_KEY }}
 
+      # Infracost confunde un módulo llamado "data" con las consultas data de
+      # Terraform y omite su costo (RDS). Solo en esta máquina se lee como "datos".
+      - name: Incluir el módulo de datos en la estimación
+        run: |
+          sed -i -E 's/module "data"/module "datos"/; s/module\.data\./module.datos./g' iac/envs/*/*.tf
+
       - name: Estimar el costo mensual de dev, qa y prod
         run: |
           infracost breakdown --config-file=infracost.yml \
