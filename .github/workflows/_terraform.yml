@@ -1,0 +1,181 @@
+# ---------------------------------------------------------------------------
+# Workflow reutilizable: plan, apply o destroy de un ambiente con Terraform.
+# Lo llaman despliegue-dev.yml, despliegue-qa.yml y despliegue-prod.yml.
+#  - plan:    compara el código con la nube; no cambia nada.
+#  - apply:   crea ECR, construye y sube la imagen de los servicios y aplica
+#             el resto con el tag del commit.
+#  - destroy: borra todo el ambiente (exige escribir su nombre para confirmar).
+# Cada ejecución deja su registro como artefacto y un resumen en Actions.
+# ---------------------------------------------------------------------------
+name: Terraform (reutilizable)
+
+on:
+  workflow_call:
+    inputs:
+      ambiente:
+        description: dev, qa o prod
+        type: string
+        required: true
+      accion:
+        description: plan, apply o destroy
+        type: string
+        required: true
+      confirmacion:
+        description: Nombre del ambiente, obligatorio para destroy
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform:
+    name: ${{ inputs.accion }} en ${{ inputs.ambiente }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.ambiente }}
+    timeout-minutes: 110
+    concurrency:
+      group: terraform-${{ inputs.ambiente }}
+      cancel-in-progress: false
+    env:
+      AMBIENTE: ${{ inputs.ambiente }}
+      ACCION: ${{ inputs.accion }}
+      CARPETA: iac/envs/${{ inputs.ambiente }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      REGISTRO: registro-${{ inputs.ambiente }}-${{ inputs.accion }}-${{ github.run_number }}.txt
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Comprobar la confirmación del destroy
+        if: inputs.accion == 'destroy' && inputs.confirmacion != inputs.ambiente
+        run: |
+          echo "::error::Para destruir ${AMBIENTE} escribe exactamente '${AMBIENTE}' en la confirmación."
+          exit 1
+
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - name: Obtener credenciales de AWS con OIDC
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 7200
+
+      - name: Calcular el tag de la imagen
+        run: echo "TF_VAR_image_tag=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Inicializar Terraform con el estado remoto
+        run: |
+          terraform -chdir="$CARPETA" init \
+            "-backend-config=bucket=${{ vars.TF_STATE_BUCKET }}" \
+            "-backend-config=key=certia/${AMBIENTE}/terraform.tfstate" \
+            "-backend-config=region=${{ vars.TF_STATE_REGION }}" \
+            "-backend-config=encrypt=true" \
+            "-backend-config=use_lockfile=true"
+
+      - name: Plan
+        if: inputs.accion == 'plan'
+        run: |
+          set -o pipefail
+          terraform -chdir="$CARPETA" plan -no-color -lock-timeout=5m \
+            "-var-file=${AMBIENTE}.tfvars" 2>&1 | tee "$REGISTRO"
+
+      # --- apply: ECR primero, luego la imagen, luego el resto ---------------
+      - name: Crear la llave KMS y los repositorios de ECR
+        if: inputs.accion == 'apply'
+        run: |
+          set -o pipefail
+          {
+            echo "=== 1/3 · Llave KMS y repositorios de ECR ==="
+            terraform -chdir="$CARPETA" apply -auto-approve -no-color -lock-timeout=5m \
+              "-var-file=${AMBIENTE}.tfvars" -target=module.ecr
+          } 2>&1 | tee "$REGISTRO"
+
+      - name: Iniciar sesión en ECR
+        if: inputs.accion == 'apply'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Construir y subir la imagen de los servicios
+        if: inputs.accion == 'apply'
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          set -o pipefail
+          {
+            echo "=== 2/3 · Imagen ${TF_VAR_image_tag} de los servicios ==="
+            docker build -t "certia-servicios:${TF_VAR_image_tag}" servicios
+            for servicio in solicitudes asignacion pagos; do
+              repo="certia-${AMBIENTE}/${servicio}"
+              if aws ecr describe-images --repository-name "$repo" \
+                   --image-ids "imageTag=${TF_VAR_image_tag}" > /dev/null 2>&1; then
+                echo "${repo}:${TF_VAR_image_tag} ya existe; no se vuelve a subir."
+                continue
+              fi
+              docker tag "certia-servicios:${TF_VAR_image_tag}" "${REGISTRY}/${repo}:${TF_VAR_image_tag}"
+              docker push "${REGISTRY}/${repo}:${TF_VAR_image_tag}"
+            done
+          } 2>&1 | tee -a "$REGISTRO"
+
+      - name: Aplicar toda la infraestructura
+        if: inputs.accion == 'apply'
+        run: |
+          set -o pipefail
+          {
+            echo "=== 3/3 · Toda la infraestructura ==="
+            terraform -chdir="$CARPETA" apply -auto-approve -no-color -lock-timeout=5m \
+              "-var-file=${AMBIENTE}.tfvars"
+            echo
+            echo "=== Salidas ==="
+            terraform -chdir="$CARPETA" output -no-color
+          } 2>&1 | tee -a "$REGISTRO"
+
+      # --- destroy ------------------------------------------------------------
+      - name: Destruir el ambiente
+        if: inputs.accion == 'destroy'
+        run: |
+          set -o pipefail
+          terraform -chdir="$CARPETA" destroy -auto-approve -no-color -lock-timeout=5m \
+            "-var-file=${AMBIENTE}.tfvars" 2>&1 | tee "$REGISTRO"
+
+      # --- Evidencia ----------------------------------------------------------
+      - name: Escribir el resumen de la ejecución
+        if: always()
+        run: |
+          {
+            echo "## ${ACCION} en ${AMBIENTE}"
+            echo
+            echo "| Dato | Valor |"
+            echo "|---|---|"
+            echo "| Rama | \`${GITHUB_REF_NAME}\` |"
+            echo "| Commit | \`${GITHUB_SHA::7}\` |"
+            echo "| Lanzado por | ${GITHUB_ACTOR} |"
+            echo "| Resultado | ${{ job.status }} |"
+            echo
+            if [ -f "$REGISTRO" ]; then
+              echo "### Últimas líneas del registro"
+              echo '```'
+              { grep -E "Plan:|Apply complete|Destroy complete|No changes|Error|https://|wss://" "$REGISTRO" || true; } | tail -n 30
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el registro como artefacto
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.REGISTRO }}
+          path: ${{ env.REGISTRO }}
+          if-no-files-found: ignore
+          retention-days: 90
