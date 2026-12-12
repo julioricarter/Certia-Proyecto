@@ -32,6 +32,18 @@ variable "github_repo" {
   default     = "Certia-Proyecto"
 }
 
+variable "github_owner_id" {
+  description = "ID numérico del dueño; GitHub lo incluye en la identidad OIDC del repositorio."
+  type        = string
+  default     = "241722762"
+}
+
+variable "github_repo_id" {
+  description = "ID numérico del repositorio; GitHub lo incluye en su identidad OIDC."
+  type        = string
+  default     = "1440880492"
+}
+
 variable "environments" {
   description = "Ambientes de GitHub que pueden desplegar; cada uno recibe su propio rol."
   type        = list(string)
