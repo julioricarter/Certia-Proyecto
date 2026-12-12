@@ -48,6 +48,21 @@ Los cambios se promueven con pull requests de `development` a `qa` y de `qa` a `
 - La infraestructura se enciende solo para obtener evidencia y se destruye el mismo día. Cada
   ejecución guarda su registro como artefacto durante 90 días.
 
+## Costos estimados (Infracost)
+
+Infracost estima el costo mensual de cada ambiente leyendo el código y su `tfvars`, sin desplegar
+nada. Se ejecuta en cada pull request y el reporte completo se descarga como artefacto
+`reporte-infracost`.
+
+| Ambiente | Costo mensual estimado |
+|---|---|
+| dev | USD 102.89 |
+| qa | USD 223.11 |
+| prod | USD 339.08 |
+| **Total** | **USD 665.07** |
+
+Reporte del 12 de diciembre de 2026. Los costos que dependen del uso no están incluidos.
+
 ## Convenciones
 
 - Commits con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/):
