@@ -41,8 +41,8 @@ resource "aws_iam_role_policy_attachment" "notificar_xray" {
 }
 
 data "aws_iam_policy_document" "notificar" {
-  #checkov:skip=CKV_AWS_290:Un SMS se envía a un número de teléfono, que no tiene ARN; sns:Publish queda limitado a números con la condición sns:Protocol.
-  #checkov:skip=CKV_AWS_355:Un SMS se envía a un número de teléfono, que no tiene ARN; sns:Publish queda limitado a números con la condición sns:Protocol.
+  #checkov:skip=CKV_AWS_290:Un SMS se envía a un número de teléfono, que no tiene ARN; sns:Publish queda negado en todos los temas.
+  #checkov:skip=CKV_AWS_355:Un SMS se envía a un número de teléfono, que no tiene ARN; sns:Publish queda negado en todos los temas.
   statement {
     sid       = "EscribirSusRegistros"
     effect    = "Allow"
@@ -62,12 +62,15 @@ data "aws_iam_policy_document" "notificar" {
     effect    = "Allow"
     actions   = ["sns:Publish"]
     resources = ["*"]
+  }
 
-    condition {
-      test     = "StringEquals"
-      variable = "sns:Protocol"
-      values   = ["sms"]
-    }
+  # sns:Protocol solo se evalúa en Subscribe, no en Publish: el límite a números
+  # de teléfono se logra negando la publicación en cualquier tema.
+  statement {
+    sid       = "NoPublicarEnTemas"
+    effect    = "Deny"
+    actions   = ["sns:Publish"]
+    resources = ["arn:aws:sns:*:*:*"]
   }
 
   statement {
