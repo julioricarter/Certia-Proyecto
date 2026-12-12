@@ -1,0 +1,42 @@
+# ---------------------------------------------------------------------------
+# Despliegue de qa
+#  - Un push a qa ejecuta solo el plan (no cambia nada en AWS).
+#  - apply y destroy se lanzan a mano con Run workflow.
+# ---------------------------------------------------------------------------
+name: Despliegue de qa
+run-name: "qa · ${{ github.event_name == 'workflow_dispatch' && inputs.accion || 'plan' }} · ${{ github.event.head_commit.message || github.ref_name }}"
+
+on:
+  push:
+    branches: [qa]
+    paths:
+      - "iac/**"
+      - "lambdas/**"
+      - "servicios/**"
+      - "web/**"
+      - ".github/workflows/_terraform.yml"
+      - ".github/workflows/despliegue-qa.yml"
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: Qué hacer en qa
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+      confirmacion:
+        description: Solo para destroy, escribe qa
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform:
+    uses: ./.github/workflows/_terraform.yml
+    with:
+      ambiente: qa
+      accion: ${{ github.event_name == 'workflow_dispatch' && inputs.accion || 'plan' }}
+      confirmacion: ${{ inputs.confirmacion }}
