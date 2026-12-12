@@ -1,0 +1,42 @@
+# ---------------------------------------------------------------------------
+# Despliegue de dev
+#  - Un push a development ejecuta solo el plan (no cambia nada en AWS).
+#  - apply y destroy se lanzan a mano con Run workflow.
+# ---------------------------------------------------------------------------
+name: Despliegue de dev
+run-name: "dev · ${{ github.event_name == 'workflow_dispatch' && inputs.accion || 'plan' }} · ${{ github.event.head_commit.message || github.ref_name }}"
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - "iac/**"
+      - "lambdas/**"
+      - "servicios/**"
+      - "web/**"
+      - ".github/workflows/_terraform.yml"
+      - ".github/workflows/despliegue-dev.yml"
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: Qué hacer en dev
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+      confirmacion:
+        description: Solo para destroy, escribe dev
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform:
+    uses: ./.github/workflows/_terraform.yml
+    with:
+      ambiente: dev
+      accion: ${{ github.event_name == 'workflow_dispatch' && inputs.accion || 'plan' }}
+      confirmacion: ${{ inputs.confirmacion }}

@@ -1,0 +1,44 @@
+# ---------------------------------------------------------------------------
+# Despliegue de prod
+#  - Un push a main ejecuta solo el plan (no cambia nada en AWS).
+#  - apply y destroy se lanzan a mano con Run workflow.
+# En prod cada ejecución (también el plan) espera la aprobación del revisor
+# configurado en el Environment prod de GitHub.
+# ---------------------------------------------------------------------------
+name: Despliegue de prod
+run-name: "prod · ${{ github.event_name == 'workflow_dispatch' && inputs.accion || 'plan' }} · ${{ github.event.head_commit.message || github.ref_name }}"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "iac/**"
+      - "lambdas/**"
+      - "servicios/**"
+      - "web/**"
+      - ".github/workflows/_terraform.yml"
+      - ".github/workflows/despliegue-prod.yml"
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: Qué hacer en prod
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+      confirmacion:
+        description: Solo para destroy, escribe prod
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform:
+    uses: ./.github/workflows/_terraform.yml
+    with:
+      ambiente: prod
+      accion: ${{ github.event_name == 'workflow_dispatch' && inputs.accion || 'plan' }}
+      confirmacion: ${{ inputs.confirmacion }}

@@ -1,6 +1,40 @@
+# Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Valores locales
 terraform.tfvars
+*.auto.tfvars
 backend.hcl
-**/lambda.zip
+
+# Reportes generados en local o en CI
+result.xml
+results_*.xml
+registro-*.txt
+
+# Código de aplicación (Node.js)
+node_modules/
+dist/
+.build/
+*.zip
+.env
+.env.*
+!.env.example
+
+# Editor y sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Resultados de la prueba de carga
+pruebas/carga/resultados/

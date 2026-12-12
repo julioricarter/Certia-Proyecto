@@ -1,0 +1,132 @@
+# ---------------------------------------------------------------------------
+# Detección de drift: Compara lo que hay en AWS con el código.
+#  - Solo ejecuta plan: No crea, no cambia y no cuesta.
+#  - Cada día hábil revisa dev y qa. El prod se revisa a mano con Run workflow,
+#    porque su Environment pide aprobación.
+#  - Si el ambiente no está desplegado (después del destroy), lo informa y
+#    termina en verde.
+#  - Si hay diferencias, deja el plan como artefacto y termina en rojo.
+# ---------------------------------------------------------------------------
+name: Detección de drift
+run-name: "Drift · ${{ github.event_name == 'schedule' && 'dev y qa (programado)' || inputs.ambiente }}"
+
+on:
+  schedule:
+    - cron: "0 13 * * 1-5" # 08:00 en Lima, de lunes a viernes
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: Ambiente a revisar
+        type: choice
+        options: [dev, qa, prod]
+        default: dev
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  drift:
+    name: Drift en ${{ matrix.ambiente }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ambiente: ${{ github.event_name == 'schedule' && fromJSON('["dev","qa"]') || fromJSON(format('["{0}"]', inputs.ambiente)) }}
+    environment: ${{ matrix.ambiente }}
+    env:
+      AMBIENTE: ${{ matrix.ambiente }}
+      CARPETA: iac/envs/${{ matrix.ambiente }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      REGISTRO: registro-${{ matrix.ambiente }}-drift-${{ github.run_number }}.txt
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Descargar la rama del ambiente
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.ambiente == 'prod' && 'main' || matrix.ambiente == 'qa' && 'qa' || 'development' }}
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - name: Obtener credenciales de AWS con OIDC
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Inicializar Terraform con el estado remoto
+        run: |
+          terraform -chdir="$CARPETA" init \
+            "-backend-config=bucket=${{ vars.TF_STATE_BUCKET }}" \
+            "-backend-config=key=certia/${AMBIENTE}/terraform.tfstate" \
+            "-backend-config=region=${{ vars.TF_STATE_REGION }}" \
+            "-backend-config=encrypt=true" \
+            "-backend-config=use_lockfile=true"
+
+      - name: Comparar la nube con el código
+        id: plan
+        run: |
+          recursos=$({ terraform -chdir="$CARPETA" state list 2>/dev/null || true; } | wc -l)
+          if [ "$recursos" -eq 0 ]; then
+            echo "resultado=no-desplegado" >> "$GITHUB_OUTPUT"
+            echo "${AMBIENTE} no está desplegado: no hay nada que comparar." | tee "$REGISTRO"
+            exit 0
+          fi
+
+          # Se usa el mismo tag de imagen que se desplegó, para no confundirlo con drift.
+          tag=$(terraform -chdir="$CARPETA" output -raw ecs_image_tag 2>/dev/null || echo "1.0.0")
+
+          set +e
+          terraform -chdir="$CARPETA" plan -detailed-exitcode -no-color -lock=false \
+            "-var-file=${AMBIENTE}.tfvars" "-var=image_tag=${tag}" > "$REGISTRO" 2>&1
+          codigo=$?
+          set -e
+
+          case "$codigo" in
+            0) echo "resultado=sin-cambios" >> "$GITHUB_OUTPUT" ;;
+            2) echo "resultado=drift" >> "$GITHUB_OUTPUT" ;;
+            *) echo "resultado=error" >> "$GITHUB_OUTPUT"; cat "$REGISTRO"; exit 1 ;;
+          esac
+
+      - name: Escribir el resumen
+        if: always()
+        env:
+          RESULTADO: ${{ steps.plan.outputs.resultado }}
+        run: |
+          {
+            echo "## Drift en ${AMBIENTE}"
+            echo
+            case "$RESULTADO" in
+              no-desplegado) echo "El ambiente no está desplegado." ;;
+              sin-cambios)   echo "La nube coincide con el código." ;;
+              drift)
+                echo "Hay recursos que cambiaron fuera de Terraform:"
+                echo '```'
+                { grep -E "^  # |Plan:" "$REGISTRO" || true; } | head -n 40
+                echo '```' ;;
+              *) echo "No se pudo comparar; revisa el registro." ;;
+            esac
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el registro como artefacto
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.REGISTRO }}
+          path: ${{ env.REGISTRO }}
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Marcar en rojo si hay drift
+        if: steps.plan.outputs.resultado == 'drift'
+        run: |
+          echo "::error::Se detectó drift en ${AMBIENTE}. Revisa el artefacto ${REGISTRO}."
+          exit 1
