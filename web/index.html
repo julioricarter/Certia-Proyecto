@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Certia · Técnicos verificados a domicilio</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f7fa; color: #1f2933; }
+    main { max-width: 640px; margin: 10vh auto; padding: 2rem; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0, 0, 0, .08); }
+    h1 { margin-top: 0; color: #0b5cad; }
+    code { background: #eef2f7; padding: .1rem .3rem; border-radius: 4px; }
+    #estado { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Certia</h1>
+    <p>Plataforma que conecta hogares con técnicos verificados a domicilio.</p>
+    <p>Estado de la API (<code>/api/solicitudes</code>): <span id="estado">consultando…</span></p>
+  </main>
+  <script>
+    fetch("/api/solicitudes")
+      .then((r) => r.json())
+      .then((d) => { document.getElementById("estado").textContent = `${d.servicio} v${d.version} en línea`; })
+      .catch(() => { document.getElementById("estado").textContent = "no disponible"; });
+  </script>
+</body>
+</html>
