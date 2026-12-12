@@ -1,0 +1,23 @@
+# ---------------------------------------------------------------------------
+# Infracost: estima el costo mensual de cada ambiente leyendo el código, sin
+# desplegar nada y sin credenciales de AWS. Cada ambiente usa su propio tfvars,
+# así se ve la diferencia de costo entre dev, qa y prod.
+# Uso local: infracost breakdown --config-file infracost.yml
+# ---------------------------------------------------------------------------
+version: 0.1
+
+projects:
+  - path: iac/envs/dev
+    name: dev
+    terraform_var_files:
+      - dev.tfvars
+
+  - path: iac/envs/qa
+    name: qa
+    terraform_var_files:
+      - qa.tfvars
+
+  - path: iac/envs/prod
+    name: prod
+    terraform_var_files:
+      - prod.tfvars
