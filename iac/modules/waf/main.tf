@@ -1,7 +1,7 @@
 
 resource "aws_wafv2_web_acl" "main" {
   name        = "${var.name_prefix}-cloudfront"
-  description = "Protege la distribución de CloudFront de ${var.name_prefix}."
+  description = "Protege la distribucion de CloudFront de ${var.name_prefix}."
   scope       = "CLOUDFRONT"
 
   default_action {
