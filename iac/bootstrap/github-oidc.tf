@@ -8,6 +8,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 # Cada rol solo lo puede asumir el workflow que corre en su Environment de GitHub.
+# GitHub identifica el repositorio como dueño@id/repositorio@id.
 data "aws_iam_policy_document" "github_trust" {
   for_each = toset(var.environments)
 
@@ -29,7 +30,7 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_owner}/${var.github_repo}:environment:${each.key}"]
+      values   = ["repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}:environment:${each.key}"]
     }
   }
 }
